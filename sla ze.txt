@@ -1,0 +1,234 @@
+--// Dev: EL_Biel / EL_Torrada
+--// Hub: El Dominy
+
+local Players = game:GetService("Players")
+local player = Players.LocalPlayer
+local PlayerGui = player:WaitForChild("PlayerGui")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+-- GUI
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Parent = PlayerGui
+ScreenGui.Name = "ElDominyHub"
+
+local ToggleButton = Instance.new("ImageButton")
+ToggleButton.Parent = ScreenGui
+ToggleButton.Size = UDim2.new(0, 120, 0, 50)
+ToggleButton.Position = UDim2.new(0, 20, 0, 200)
+ToggleButton.Image = "rbxassetid://IMAGE_ID" -- coloque o asset id da sua imagem aqui
+ToggleButton.BackgroundTransparency = 1
+
+local MainFrame = Instance.new("Frame")
+MainFrame.Parent = ScreenGui
+MainFrame.Size = UDim2.new(0, 400, 0, 450)
+MainFrame.Position = UDim2.new(0.5, -200, 0.5, -225)
+MainFrame.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+MainFrame.Visible = false
+MainFrame.Active = true
+MainFrame.Draggable = true
+
+local Title = Instance.new("TextLabel")
+Title.Parent = MainFrame
+Title.Size = UDim2.new(1, 0, 0, 40)
+Title.Text = "El Dominy Hub"
+Title.Font = Enum.Font.SourceSansBold
+Title.TextColor3 = Color3.new(1,1,1)
+Title.TextScaled = true
+Title.BackgroundTransparency = 1
+
+local Credit = Instance.new("TextLabel")
+Credit.Parent = MainFrame
+Credit.Size = UDim2.new(1, 0, 0, 30)
+Credit.Position = UDim2.new(0,0,0,40)
+Credit.Text = "Criado por: EL_Biel / EL_Torrada"
+Credit.Font = Enum.Font.SourceSans
+Credit.TextColor3 = Color3.fromRGB(200,200,200)
+Credit.TextScaled = true
+Credit.BackgroundTransparency = 1
+
+local function createButton(name, yPos, callback)
+	local btn = Instance.new("TextButton")
+	btn.Parent = MainFrame
+	btn.Size = UDim2.new(0.8, 0, 0, 40)
+	btn.Position = UDim2.new(0.1, 0, 0, yPos)
+	btn.Text = name
+	btn.Font = Enum.Font.SourceSansBold
+	btn.TextScaled = true
+	btn.TextColor3 = Color3.new(1,1,1)
+	btn.BackgroundColor3 = Color3.fromRGB(50,50,50)
+	btn.MouseButton1Click:Connect(callback)
+end
+
+-- Variáveis Fly/Noclip
+local flying = false
+local flySpeed = 50
+local flyConnection
+local noclipping = false
+local espEnabled = false
+local espBoxes = {}
+
+-- Função Fly
+local function fly()
+	local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if flying then
+		flying = false
+		if flyConnection then flyConnection:Disconnect() end
+		if humanoid then humanoid.PlatformStand = false end
+	else
+		flying = true
+		if humanoid then humanoid.PlatformStand = true end
+		flyConnection = RunService.RenderStepped:Connect(function()
+			if not hrp then return end
+			local cam = workspace.CurrentCamera
+			local move = Vector3.new()
+			if UserInputService:IsKeyDown(Enum.KeyCode.W) then move = move + cam.CFrame.LookVector end
+			if UserInputService:IsKeyDown(Enum.KeyCode.S) then move = move - cam.CFrame.LookVector end
+			if UserInputService:IsKeyDown(Enum.KeyCode.A) then move = move - cam.CFrame.RightVector end
+			if UserInputService:IsKeyDown(Enum.KeyCode.D) then move = move + cam.CFrame.RightVector end
+			if UserInputService:IsKeyDown(Enum.KeyCode.Space) then move = move + Vector3.new(0,1,0) end
+			if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then move = move - Vector3.new(0,1,0) end
+			if move.Magnitude > 0 then
+				hrp.Velocity = move.Unit * flySpeed
+			else
+				hrp.Velocity = Vector3.new(0,0,0)
+			end
+		end)
+	end
+end
+
+-- Noclip
+RunService.Stepped:Connect(function()
+	if noclipping and player.Character then
+		for _, part in pairs(player.Character:GetDescendants()) do
+			if part:IsA("BasePart") then
+				part.CanCollide = false
+			end
+		end
+	end
+end)
+
+local function noclip()
+	noclipping = not noclipping
+end
+
+-- Teleport
+local function tpToPlayer(targetName)
+	local target = Players:FindFirstChild(targetName)
+	if target and target.Character and target.Character:FindFirstChild("HumanoidRootPart") and player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+		player.Character.HumanoidRootPart.CFrame = target.Character.HumanoidRootPart.CFrame + Vector3.new(2,0,2)
+	end
+end
+
+-- ESP
+local function createESP(obj, color)
+	if not obj or not obj:IsA("BasePart") then return end
+	if espBoxes[obj] then return end
+	local box = Drawing.new("Square")
+	box.Color = color
+	box.Thickness = 2
+	box.Filled = false
+	box.Transparency = 1
+	espBoxes[obj] = box
+end
+
+local function removeESP(obj)
+	if espBoxes[obj] then
+		espBoxes[obj]:Remove()
+		espBoxes[obj] = nil
+	end
+end
+
+local function toggleESP()
+	espEnabled = not espEnabled
+	if not espEnabled then
+		for _, box in pairs(espBoxes) do
+			box:Remove()
+		end
+		espBoxes = {}
+	end
+end
+
+RunService.RenderStepped:Connect(function()
+	if espEnabled then
+		-- Players
+		for _, plr in pairs(Players:GetPlayers()) do
+			if plr ~= player and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
+				createESP(plr.Character.HumanoidRootPart, Color3.fromRGB(0,255,0))
+				local box = espBoxes[plr.Character.HumanoidRootPart]
+				local pos, vis = workspace.CurrentCamera:WorldToViewportPoint(plr.Character.HumanoidRootPart.Position)
+				if vis then
+					box.Position = Vector2.new(pos.X - 15, pos.Y - 15)
+					box.Size = Vector2.new(30,30)
+					box.Visible = true
+				else
+					box.Visible = false
+				end
+			end
+		end
+		-- Chests
+		for _, obj in pairs(Workspace:GetDescendants()) do
+			if obj:IsA("BasePart") and (obj.Name:lower():find("chest")) then
+				createESP(obj, Color3.fromRGB(255,215,0))
+				local box = espBoxes[obj]
+				local pos, vis = workspace.CurrentCamera:WorldToViewportPoint(obj.Position)
+				if vis then
+					box.Position = Vector2.new(pos.X - 15, pos.Y - 15)
+					box.Size = Vector2.new(30,30)
+					box.Visible = true
+				else
+					box.Visible = false
+				end
+			end
+		end
+	end
+end)
+
+-- Botões
+createButton("Fly", 80, fly)
+createButton("Noclip", 130, noclip)
+createButton("Teleport (Isagi)", 180, function() tpToPlayer("Isagi") end)
+createButton("WalkSpeed 50", 230, function()
+	if player.Character and player.Character:FindFirstChildOfClass("Humanoid") then
+		player.Character:FindFirstChildOfClass("Humanoid").WalkSpeed = 50
+	end
+end)
+createButton("Reset Speed", 280, function()
+	if player.Character and player.Character:FindFirstChildOfClass("Humanoid") then
+		player.Character:FindFirstChildOfClass("Humanoid").WalkSpeed = 16
+	end
+end)
+createButton("Toggle ESP", 330, toggleESP)
+createButton("Teleport to Player", 380, function()
+	local targetName = Players:GetPlayers()[2] and Players:GetPlayers()[2].Name
+	if targetName then tpToPlayer(targetName) end
+end)
+
+-- Mostrar/Esconder
+ToggleButton.MouseButton1Click:Connect(function()
+	MainFrame.Visible = not MainFrame.Visible
+end)
+
+-- Chat Commands
+player.Chatted:Connect(function(msg)
+	local args = string.split(msg," ")
+	local cmd = args[1]:lower()
+
+	if cmd == ";fly" then
+		fly()
+	elseif cmd == ";noclip" then
+		noclip()
+	elseif cmd == ";speed" and tonumber(args[2]) then
+		if player.Character and player.Character:FindFirstChildOfClass("Humanoid") then
+			player.Character:FindFirstChildOfClass("Humanoid").WalkSpeed = tonumber(args[2])
+		end
+	elseif cmd == ";reset" then
+		if player.Character and player.Character:FindFirstChildOfClass("Humanoid") then
+			player.Character:FindFirstChildOfClass("Humanoid").WalkSpeed = 16
+		end
+	elseif cmd == ";goto" and args[2] then
+		tpToPlayer(args[2])
+	end
+end)
